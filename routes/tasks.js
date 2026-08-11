@@ -54,4 +54,52 @@ router.post("/tasks", (req, res) => {
   res.status(201).json(task);
 });
 
+// PUT /tasks/:id
+// Update an existing task
+router.put("/tasks/:id", (req, res) => {
+  const { title, done } = req.body;
+
+  if (!title) {
+    return res.status(400).json({
+      error: "Title is required"
+    });
+  }
+
+  const result = db
+    .prepare(
+      "UPDATE tasks SET title = ?, done = ? WHERE id = ?"
+    )
+    .run(title, done ? 1 : 0, req.params.id);
+
+  if (result.changes === 0) {
+    return res.status(404).json({
+      error: "Task not found"
+    });
+  }
+
+  const task = db
+    .prepare("SELECT * FROM tasks WHERE id = ?")
+    .get(req.params.id);
+
+  res.status(200).json(task);
+});
+
+// DELETE /tasks/:id
+// Delete a task
+router.delete("/tasks/:id", (req, res) => {
+  const result = db
+    .prepare("DELETE FROM tasks WHERE id = ?")
+    .run(req.params.id);
+
+  if (result.changes === 0) {
+    return res.status(404).json({
+      error: "Task not found"
+    });
+  }
+
+  res.status(200).json({
+    message: "Task deleted"
+  });
+});
+
 module.exports = router;
