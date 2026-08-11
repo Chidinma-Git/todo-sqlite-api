@@ -29,4 +29,29 @@ router.get("/tasks/:id", (req, res) => {
   res.status(200).json(task);
 });
 
+// POST /tasks
+// Create a new task
+router.post("/tasks", (req, res) => {
+  const { title } = req.body;
+
+  // Validate title
+  if (!title) {
+    return res.status(400).json({
+      error: "Title is required"
+    });
+  }
+
+  // Insert task into database
+  const result = db
+    .prepare("INSERT INTO tasks (title, done) VALUES (?, ?)")
+    .run(title, 0);
+
+  // Get the newly created task
+  const task = db
+    .prepare("SELECT * FROM tasks WHERE id = ?")
+    .get(result.lastInsertRowid);
+
+  res.status(201).json(task);
+});
+
 module.exports = router;
