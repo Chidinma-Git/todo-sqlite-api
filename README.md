@@ -7,13 +7,10 @@ A simple RESTful CRUD API for managing a to-do list using **Node.js, Express.js,
 This project is an extension of the first Todo CRUD API. In the first version, tasks were stored in an in-memory array, which meant all tasks disappeared whenever the server restarted.
 
 In this version, the in-memory array has been replaced with a real **SQLite database**. Tasks are now stored permanently in `tasks.db`, so the data survives server restarts.
-
 ---
 
 ## Assignment
-
 **W3 · A1 — Connecting your CRUD to the Database**
-
 
 ## Project Goal
 The goal of this project is to demonstrate how a REST API can use a real database for persistent data storage. Replace the in-memory task storage from Assignment 1 with a real SQLite database while keeping the same CRUD API endpoints.
@@ -66,23 +63,22 @@ The API endpoints remain the same while the storage layer has changed.
 ## Features
 The API supports complete CRUD functionality.
 
-Create
+- Create
 Create a new task using: POST /tasks
 
-Read
+- Read
 Get all tasks: GET /tasks
 
-Get one task:
+- Get one task:
 GET /tasks/:id
 
-Update
+- Update
 Update an existing task: PUT /tasks/:id
 
-Delete
+- Delete
 Delete a task: DELETE /tasks/:id
 
 Database:- The project uses SQLite because it is lightweight and does not require a separate database server.
-
 The database is stored locally in: tasks.db
 
 ## Database Schema
@@ -94,7 +90,6 @@ The table has the following columns:
 | id     | INTEGER | Unique identifier task ID         |
 | title  | TEXT    | Task title                        |
 | done   | BOOLEAN | Task completion status indicator  |
-
 The id column is the primary key and is automatically incremented.
 
 The done column uses:
@@ -103,7 +98,6 @@ The done column uses:
 The database and table are automatically created when the application starts if they do not already exist.
 
 Three example tasks are added when the task table is empty.
-
 ## Example Tasks
 When the database is empty, the application creates three example tasks:
 - Learn Express
@@ -111,7 +105,6 @@ When the database is empty, the application creates three example tasks:
 - Build CRUD API
 
 These example tasks are inserted only when the task table is empty.
-
 This allows a new user to start the application and immediately have sample data available.
 
 ## Project Structure
@@ -126,7 +119,7 @@ todo-sqlite-api/
 │
 ├── images/
 │      ├── database-screenshot1.png
-│      └── database-screenshot1.png
+│      └── database-screenshot2.png
 │
 ├── README.md
 │
