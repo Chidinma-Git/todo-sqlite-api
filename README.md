@@ -1,5 +1,3 @@
-# todo-sqlite-api
-
 # Todo SQLite API
 
 A simple RESTful CRUD API for managing a to-do list using **Node.js, Express.js, and SQLite**.
@@ -7,25 +5,33 @@ A simple RESTful CRUD API for managing a to-do list using **Node.js, Express.js,
 This project is an extension of the first Todo CRUD API. In the first version, tasks were stored in an in-memory array, which meant all tasks disappeared whenever the server restarted.
 
 In this version, the in-memory array has been replaced with a real **SQLite database**. Tasks are now stored permanently in `tasks.db`, so the data survives server restarts.
+
 ---
 
 ## Assignment
+
 **W3 · A1 — Connecting your CRUD to the Database**
 
 ## Project Goal
-The goal of this project is to demonstrate how a REST API can use a real database for persistent data storage. Replace the in-memory task storage from Assignment 1 with a real SQLite database while keeping the same CRUD API endpoints.
 
-The API supports the four CRUD operations:
+The goal of this project is to demonstrate how a REST API can use a real database for persistent data storage.
+
+The in-memory task storage from Assignment 1 has been replaced with a SQLite database while keeping the same CRUD API endpoints.
+
+The API supports four CRUD operations:
+
 - Create tasks
 - Read tasks
 - Update tasks
 - Delete tasks
-The main difference is that tasks are now stored in a persistent database.
-The API endpoints remain the same while the storage implementation has been changed from an in-memory array to SQLite.
+
+The API endpoints remain the same while the storage implementation has changed from an in-memory array to SQLite.
+
 ---
 
 ## Project Architecture
-The application follows this basic architecture now:
+
+### Current Architecture
 
 ```text
 Client
@@ -286,7 +292,11 @@ DELETE FROM tasks WHERE done = 1;
 This removes every task where done is 1.
 
 ## Database Screenshot
-![SQLite Database](images/database-screenshot.png)
+### Screenshot 1
+![SQLite Database Screenshot 1](images/database-screenshot1.png)
+
+### Screenshot 2
+![SQLite Database Screenshot 2](images/database-screenshot2.png)
 The database was opened and inspected using DB Browser for SQLite. The screenshot below shows the tasks table and its stored data.
 
 ## Data Persistence
