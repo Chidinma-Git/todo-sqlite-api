@@ -313,6 +313,18 @@ Status: `200 OK` if both are up, `503 Service Unavailable` otherwise.
 
 ---
 
+## Docker Compose Testing
+
+Screenshots from testing the containerized API against PostgreSQL:
+
+![Docker Compose test 1](images/docker-compose-test-1.png)
+*CRUD requests (`POST`, `GET`, `PUT`, `DELETE`) run against the running containers via `curl`, including 404 handling for an unknown id.*
+
+![Docker Compose test 2](images/docker-compose-test-2.png)
+*`docker compose ps` showing a container up and healthy, alongside local `npm run dev` output.*
+
+---
+
 ## Database Screenshots (SQLite era)
 
 These screenshots are from the previous SQLite stage, kept for historical reference:
