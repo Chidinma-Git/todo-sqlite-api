@@ -30,22 +30,23 @@ The API supports the same four CRUD operations as before:
 ### Current Architecture
 
 ```text
-Client
-   |
-   v
-Express REST API (todo-api container)
-   |
-   v
-node-postgres (pg) connection pool
-   |
-   v
-PostgreSQL (todo-postgres container)
-   |
-   v
-Docker named volume: postgres_data
+                      Client
+                         |
+                         v
+        Express REST API (todo-api container)
+              |                    |
+              v                    v
+  node-postgres (pg) pool     redis client
+              |                    |
+              v                    v
+PostgreSQL (todo-postgres)   Redis (todo-redis)
+              |                    |
+              v                    v
+   Docker volume:            Docker volume:
+   postgres_data              redis_data
 ```
 
-Both containers are defined in `docker-compose.yml` and run on the same Docker network. The app connects to Postgres using the service name `postgres` as the host (`DATABASE_URL=postgresql://todo_user:todo_password@postgres:5432/todo_db`), not `localhost`.
+All three containers are defined in `docker-compose.yml` and run on the same Docker network. The app connects to each by service name, not `localhost` (`DATABASE_URL=postgresql://todo_user:todo_password@postgres:5432/todo_db`, `REDIS_URL=redis://redis:6379`). `GET /health` pings both and reports their status.
 
 ### Previous stages
 
@@ -63,7 +64,9 @@ Stage 3 (current): Client -> Express REST API -> PostgreSQL (Docker volume)
 - Express.js — Web framework for building the REST API
 - PostgreSQL 16 — Relational database
 - pg (node-postgres) — PostgreSQL client for Node.js
-- Docker & Docker Compose — Containerizing the app and database
+- Redis 7 — In-memory store, wired up for future caching/session work
+- redis (node-redis) — Redis client for Node.js
+- Docker & Docker Compose — Containerizing the app, database, and cache
 - dotenv — Environment variable management
 - Nodemon — Automatically restarts the server during local (non-Docker) development
 - Git & GitHub — Version control and project publishing
@@ -95,6 +98,8 @@ Three example tasks are seeded when the table is empty:
 - Learn PostgreSQL
 - Build CRUD API
 
+`database/init.sql` also creates `idx_tasks_done`, a B-tree index on the `done` column, applied automatically on first container start. See [`database/EXPLAIN_ANALYZE.md`](database/EXPLAIN_ANALYZE.md) for `EXPLAIN ANALYZE` output proving it turns `WHERE done = true` from a sequential scan into an index scan (~19.2ms → ~2.7ms at 300k rows).
+
 ---
 
 ## Project Structure
@@ -109,16 +114,19 @@ todo-sqlite-api/
 ├── .env.example
 │
 ├── config/
-│   └── database.js         # pg Pool, reads DATABASE_URL
+│   ├── database.js          # pg Pool, reads DATABASE_URL
+│   └── redis.js              # redis client, reads REDIS_URL
 │
 ├── database/
-│   └── init.sql             # schema + seed data, run on first Postgres start
+│   ├── init.sql              # schema + index + seed data, run on first Postgres start
+│   └── EXPLAIN_ANALYZE.md    # before/after proof that idx_tasks_done is used
 │
 ├── repositories/
 │   └── taskRepository.js    # all SQL queries live here
 │
 ├── routes/
-│   └── tasks.js              # HTTP layer, calls the repository
+│   ├── tasks.js               # HTTP layer, calls the repository
+│   └── health.js              # GET /health, pings Postgres + Redis
 │
 ├── images/
 │   ├── database-screenshoot1.png
@@ -146,7 +154,7 @@ This is the primary way to run the project — it starts both the API and the da
    ```bash
    docker compose up -d --build
    ```
-   This builds the app image, starts PostgreSQL, waits for it to report healthy (via a `pg_isready` healthcheck), then starts the API container.
+   This builds the app image, starts PostgreSQL and Redis, waits for both to report healthy (`pg_isready` / `redis-cli ping`), then starts the API container.
 
 3. The API is available at `http://localhost:3000`.
 
@@ -182,10 +190,11 @@ Only `docker compose down -v` (which explicitly removes volumes) or deleting the
 
 ## Running locally without Docker (optional)
 
-1. Install PostgreSQL locally and create a database matching your `.env` settings.
+1. Install PostgreSQL and Redis locally and create a database matching your `.env` settings.
 2. Copy `.env.example` to `.env` and fill in your local connection details:
    ```
    DATABASE_URL=postgresql://todo_user:your_password@localhost:5432/todo_db
+   REDIS_URL=redis://localhost:6379
    PORT=3000
    ```
 3. Apply the schema:
@@ -283,6 +292,15 @@ Status: `200 OK`
 ```
 Status: `404 Not Found`
 
+### Health check
+`GET /health`
+
+Pings PostgreSQL (`SELECT 1`) and Redis (`PING`):
+```json
+{ "postgres": "up", "redis": "up" }
+```
+Status: `200 OK` if both are up, `503 Service Unavailable` otherwise.
+
 ### CRUD Summary
 
 | Operation | HTTP Method | Endpoint     | Status |
@@ -330,12 +348,14 @@ Through this project, I learned how to:
 - Containerize a Node.js/Express API with Docker.
 - Run PostgreSQL as a Docker service with a persistent named volume.
 - Use `docker-compose.yml` to orchestrate multiple services and wire them together over a shared network.
-- Use a Postgres healthcheck (`pg_isready`) with `depends_on: condition: service_healthy` so the app doesn't start before the database is ready.
+- Use healthchecks (`pg_isready`, `redis-cli ping`) with `depends_on: condition: service_healthy` so the app doesn't start before its dependencies are ready.
 - Connect a Node.js application to PostgreSQL using `pg` and connection pooling.
+- Connect a Node.js application to Redis using the `redis` client and expose a `/health` endpoint that pings both dependencies.
 - Structure the app into a repository layer (SQL) separate from the route/HTTP layer.
 - Manage environment-specific configuration with `.env` / `.env.example`.
 - Keep secrets and build artifacts out of Docker images with `.dockerignore`.
 - Prove and reason about data persistence across container restarts and rebuilds.
+- Add a B-tree index and use `EXPLAIN ANALYZE` to measure its effect on query cost and execution time (seq scan vs. index scan).
 
 ## API and Database Relationship
 
@@ -374,8 +394,11 @@ Assignment Checklist
 - [x] Dockerfile for the Node app
 - [x] Node app added to `docker-compose.yml`
 - [x] `docker compose up` starts both app + database
+- [x] Redis added to `docker-compose.yml`
+- [x] App pings Redis (`GET /health`)
+- [x] One index added (`idx_tasks_done`), with `EXPLAIN ANALYZE` before/after proof
 - [x] README updated
-- [ ] Commit and push `postgres-docker` branch
+- [x] Commit and push `postgres-docker` branch
 
 ## Conclusion
 

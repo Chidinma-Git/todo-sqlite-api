@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     done BOOLEAN DEFAULT FALSE
 );
 
+CREATE INDEX IF NOT EXISTS idx_tasks_done ON tasks (done);
+
 INSERT INTO tasks (title, done)
 SELECT * FROM (VALUES
     ('Learn Express', FALSE),

@@ -8,6 +8,10 @@ app.use(express.json());
 const taskRoutes = require("./routes/tasks");
 app.use("/", taskRoutes);
 
+// Health routes (pings Postgres + Redis)
+const healthRoutes = require("./routes/health");
+app.use("/", healthRoutes);
+
 app.get("/", (req, res) => {
   res.json({
     message: "Todo API is running"
