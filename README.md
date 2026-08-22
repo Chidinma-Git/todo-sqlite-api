@@ -1,31 +1,27 @@
-# Todo SQLite API
+# Todo API — PostgreSQL + Docker
 
-A simple RESTful CRUD API for managing a to-do list using **Node.js, Express.js, and SQLite**.
+A RESTful CRUD API for managing a to-do list using **Node.js, Express.js, and PostgreSQL**, fully containerized with **Docker Compose**.
 
-This project is an extension of the first Todo CRUD API. In the first version, tasks were stored in an in-memory array, which meant all tasks disappeared whenever the server restarted.
-
-In this version, the in-memory array has been replaced with a real **SQLite database**. Tasks are now stored permanently in `tasks.db`, so the data survives server restarts.
+This project began as an in-memory CRUD API, then moved to a local **SQLite** database, and has now been migrated to **PostgreSQL running in Docker**, with the Node app itself also containerized. The API contract (routes, request/response shapes) has stayed the same across every stage — only the storage layer and how it's run have changed.
 
 ---
 
 ## Assignment
 
-**W3 · A1 — Connecting your CRUD to the Database**
+**W4 · A1 — Dockerizing a Database-Backed API (PostgreSQL + Docker)**
 
 ## Project Goal
 
-The goal of this project is to demonstrate how a REST API can use a real database for persistent data storage.
+The goal of this stage is to demonstrate how a REST API and its database can be run as isolated, reproducible services using Docker, with data that survives container restarts and rebuilds.
 
-The in-memory task storage from Assignment 1 has been replaced with a SQLite database while keeping the same CRUD API endpoints.
+The SQLite file-based storage from the previous stage has been replaced with PostgreSQL, and both the API and the database now run as Docker containers defined in `docker-compose.yml`.
 
-The API supports four CRUD operations:
+The API supports the same four CRUD operations as before:
 
 - Create tasks
 - Read tasks
 - Update tasks
 - Delete tasks
-
-The API endpoints remain the same while the storage implementation has changed from an in-memory array to SQLite.
 
 ---
 
@@ -37,230 +33,258 @@ The API endpoints remain the same while the storage implementation has changed f
 Client
    |
    v
-Express REST API
+Express REST API (todo-api container)
    |
    v
-SQLite Database
+node-postgres (pg) connection pool
    |
    v
-tasks.db
+PostgreSQL (todo-postgres container)
+   |
+   v
+Docker named volume: postgres_data
+```
 
-Previously, worked like this:
-Client
-   |
-   v
-Express REST API
-   |
-   v
-In-memory Array
+Both containers are defined in `docker-compose.yml` and run on the same Docker network. The app connects to Postgres using the service name `postgres` as the host (`DATABASE_URL=postgresql://todo_user:todo_password@postgres:5432/todo_db`), not `localhost`.
 
-The API endpoints remain the same while the storage layer has changed.
+### Previous stages
+
+```text
+Stage 1: Client -> Express REST API -> In-memory array
+Stage 2: Client -> Express REST API -> SQLite (tasks.db)
+Stage 3 (current): Client -> Express REST API -> PostgreSQL (Docker volume)
+```
+
+---
 
 ## Technologies Used
+
 - Node.js — JavaScript runtime
 - Express.js — Web framework for building the REST API
-- SQLite — Lightweight relational database
-- better-sqlite3 — SQLite library for Node.js
-- Nodemon — Automatically restarts the server during development
-- Git — Version control
-- GitHub — Code hosting and project publishing
-- DB Browser for SQLite — Used to view and interact with the database
+- PostgreSQL 16 — Relational database
+- pg (node-postgres) — PostgreSQL client for Node.js
+- Docker & Docker Compose — Containerizing the app and database
+- dotenv — Environment variable management
+- Nodemon — Automatically restarts the server during local (non-Docker) development
+- Git & GitHub — Version control and project publishing
+
+---
 
 ## Features
+
 The API supports complete CRUD functionality.
 
-- Create
-Create a new task using: POST /tasks
-
-- Read
-Get all tasks: GET /tasks
-
-- Get one task:
-GET /tasks/:id
-
-- Update
-Update an existing task: PUT /tasks/:id
-
-- Delete
-Delete a task: DELETE /tasks/:id
-
-Database:- The project uses SQLite because it is lightweight and does not require a separate database server.
-The database is stored locally in: tasks.db
+- **Create** — `POST /tasks`
+- **Read all** — `GET /tasks`
+- **Read one** — `GET /tasks/:id`
+- **Update** — `PUT /tasks/:id`
+- **Delete** — `DELETE /tasks/:id`
 
 ## Database Schema
-The database contains a table called: tasks
 
-The table has the following columns:
+Defined in [`database/init.sql`](database/init.sql) and applied automatically the first time the Postgres container starts:
+
 | Column | Type    | Description                       |
 | ------ | ------- | --------------------------------- |
-| id     | INTEGER | Unique identifier task ID         |
+| id     | SERIAL  | Unique identifier task ID (auto-increment) |
 | title  | TEXT    | Task title                        |
-| done   | BOOLEAN | Task completion status indicator  |
-The id column is the primary key and is automatically incremented.
+| done   | BOOLEAN | Task completion status (default `false`) |
 
-The done column uses:
-0 = Not completed
-1 = Completed
-The database and table are automatically created when the application starts if they do not already exist.
-
-Three example tasks are added when the task table is empty.
-## Example Tasks
-When the database is empty, the application creates three example tasks:
+Three example tasks are seeded when the table is empty:
 - Learn Express
-- Learn SQLite
+- Learn PostgreSQL
 - Build CRUD API
 
-These example tasks are inserted only when the task table is empty.
-This allows a new user to start the application and immediately have sample data available.
+---
 
 ## Project Structure
+
+```text
 todo-sqlite-api/
 │
 ├── app.js
+├── dockerfile
+├── docker-compose.yml
+├── .dockerignore
+├── .env.example
 │
-├── db.js
+├── config/
+│   └── database.js         # pg Pool, reads DATABASE_URL
+│
+├── database/
+│   └── init.sql             # schema + seed data, run on first Postgres start
+│
+├── repositories/
+│   └── taskRepository.js    # all SQL queries live here
 │
 ├── routes/
-│   └── tasks.js
+│   └── tasks.js              # HTTP layer, calls the repository
 │
 ├── images/
-│      ├── database-screenshot1.png
-│      └── database-screenshot2.png
+│   ├── database-screenshoot1.png
+│   └── database-screenshoot2.png
 │
 ├── README.md
-│
 ├── package.json
-│
 ├── package-lock.json
-│
-├── .gitignore
-│
-└── tasks.db
-tasks.db is created automatically when the application runs. It does not need to be created manually.
+└── .gitignore
+```
 
-# Installation
-- Clone the repository:- git clone https://github.com/Chidinma-Git/todo-sqlite-api.git
+---
 
-- Project directory:- cd todo-sqlite-api
+## Running with Docker (recommended)
 
-#Install dependencies:
-npm install
+This is the primary way to run the project — it starts both the API and the database with one command, and doesn't require Postgres or Node installed locally.
 
-#start development server:
-npm run dev
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Chidinma-Git/todo-sqlite-api.git
+   cd todo-sqlite-api
+   ```
 
-API runs on:- http://localhost:3000
+2. Start everything:
+   ```bash
+   docker compose up -d --build
+   ```
+   This builds the app image, starts PostgreSQL, waits for it to report healthy (via a `pg_isready` healthcheck), then starts the API container.
 
-API Endpoints
-get all tasks:  GET /tasks 
-url:- http://localhost:3000/tasks
-Response:
+3. The API is available at `http://localhost:3000`.
+
+4. Stop the containers (data is preserved in the `postgres_data` volume):
+   ```bash
+   docker compose down
+   ```
+
+5. To wipe the database completely and start fresh:
+   ```bash
+   docker compose down -v
+   ```
+
+### Data Persistence Proof
+
+PostgreSQL data is stored in a named Docker volume (`postgres_data`), not inside the container filesystem. This means the data outlives the containers:
+
+```bash
+# create a task
+curl -X POST http://localhost:3000/tasks -H "Content-Type: application/json" -d '{"title":"Persistence check"}'
+
+# tear down and recreate both containers (volume is kept)
+docker compose down
+docker compose up -d
+
+# the task is still there
+curl http://localhost:3000/tasks
+```
+
+Only `docker compose down -v` (which explicitly removes volumes) or deleting the `postgres_data` volume will erase the data.
+
+---
+
+## Running locally without Docker (optional)
+
+1. Install PostgreSQL locally and create a database matching your `.env` settings.
+2. Copy `.env.example` to `.env` and fill in your local connection details:
+   ```
+   DATABASE_URL=postgresql://todo_user:your_password@localhost:5432/todo_db
+   PORT=3000
+   ```
+3. Apply the schema:
+   ```bash
+   psql -d todo_db -f database/init.sql
+   ```
+4. Install dependencies and start the dev server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+---
+
+## API Endpoints
+
+### Get all tasks
+`GET /tasks`
+
+```json
 [
-  {
-    "id": 1,
-    "title": "Learn Express",
-    "done": 0
-  },
-  {
-    "id": 2,
-    "title": "Learn SQLite",
-    "done": 0
-  },
-  {
-    "id": 3,
-    "title": "Build CRUD API",
-    "done": 0
-  }
+  { "id": 1, "title": "Learn Express", "done": false },
+  { "id": 2, "title": "Learn PostgreSQL", "done": false },
+  { "id": 3, "title": "Build CRUD API", "done": false }
 ]
-Status code: 200 OK
+```
+Status: `200 OK`
 
-Get one task:   GET /tasks/:id
-url:- http://localhost:3000/tasks/1
-Response:
-{
-  "id": 1,
-  "title": "Learn Express",
-  "done": 0
-}
-status code: 200 OK
+### Get one task
+`GET /tasks/:id`
 
-Get a Task That Does Not Exist:     GET /tasks/999
-Response:
-{
-  "error": "Task not found"
-}
-Status Code: 404 Not Found
+```json
+{ "id": 1, "title": "Learn Express", "done": false }
+```
+Status: `200 OK`
 
-Create a task:  POST /tasks
-URL:- http://localhost:3000/tasks
+### Get a task that does not exist
+`GET /tasks/999`
+```json
+{ "error": "Task not found" }
+```
+Status: `404 Not Found`
+
+### Create a task
+`POST /tasks`
+
 Request body:
-{
-  "title": "Learn SQL"
-}
-
-Successful response:
-
-{
-  "id": 4,
-  "title": "Learn SQL",
-  "done": 0
-}
-Status: 201 Created
-
-Create a Task Without a Title
-The API validates incoming requests.
-
-Request Body
-{}
-Response
-{
-  "error": "Title is required"
-}
-Status Code: 400 Bad Request
-
-Update a task:  PUT /tasks/:id
-url:- http://localhost:3000/tasks/1
-Request body:
-{
-  "title": "Learn Advanced SQLite",
-  "done": true
-}
+```json
+{ "title": "Learn SQL" }
+```
 Response:
-{
-  "id": 1,
-  "title": "Learn Advanced SQLite",
-  "done": 1
-}
-Status Code: 200 OK
+```json
+{ "id": 4, "title": "Learn SQL", "done": false }
+```
+Status: `201 Created`
 
-Update a Task That Does Not Exist:  PUT /tasks/999
-Request Body
-{
-  "title": "Learn SQL",
-  "done": false
-}
-Response
-{
-  "error": "Task not found"
-}
-Status Code: 404 Not Found
+### Create a task without a title
+Request body: `{}`
+```json
+{ "error": "Title is required" }
+```
+Status: `400 Bad Request`
 
-Delete a task:  DELETE /tasks/:id
-url:- http://localhost:3000/tasks/4
-Response
-{
-  "message": "Task deleted"
-}
-Status Code: 200 OK
+### Update a task
+`PUT /tasks/:id`
 
-Delete a Task That Does Not Exist:  DELETE /tasks/999
-Response
-{
-  "error": "Task not found"
-}
-Status Code: 404 Not Found
+Request body:
+```json
+{ "title": "Learn Advanced PostgreSQL", "done": true }
+```
+Response:
+```json
+{ "id": 1, "title": "Learn Advanced PostgreSQL", "done": true }
+```
+Status: `200 OK`
 
-CRUD Summary
+### Update a task that does not exist
+`PUT /tasks/999`
+```json
+{ "error": "Task not found" }
+```
+Status: `404 Not Found`
+
+### Delete a task
+`DELETE /tasks/:id`
+```json
+{ "message": "Task deleted" }
+```
+Status: `200 OK`
+
+### Delete a task that does not exist
+`DELETE /tasks/999`
+```json
+{ "error": "Task not found" }
+```
+Status: `404 Not Found`
+
+### CRUD Summary
+
 | Operation | HTTP Method | Endpoint     | Status |
 | --------- | ----------- | ------------ | ------ |
 | Create    | POST        | `/tasks`     | 201    |
@@ -269,167 +293,92 @@ CRUD Summary
 | Update    | PUT         | `/tasks/:id` | 200    |
 | Delete    | DELETE      | `/tasks/:id` | 200    |
 
-## SQL Queries Practiced
-During this assignment, I used DB Browser for SQLite to practice SQL directly against the database.
-1. List Every Task
-SELECT * FROM tasks;
-This returns all records from the tasks table.
+---
 
-2. Show Only Completed Tasks
-SELECT * FROM tasks WHERE done = 1;
-This returns only tasks that have been completed.
+## Database Screenshots (SQLite era)
 
-3. Count All Tasks
-SELECT COUNT(*) FROM tasks;
-This counts the number of tasks currently stored in the database.
+These screenshots are from the previous SQLite stage, kept for historical reference:
 
-4. Mark Every Task as Completed
-UPDATE tasks SET done = 1;
-This changes every task's done value to 1.
+![Database Screenshot 1](images/database-screenshoot1.png)
+![Database Screenshot 2](images/database-screenshoot2.png)
 
-5. Delete All Completed Tasks
-DELETE FROM tasks WHERE done = 1;
-This removes every task where done is 1.
+---
 
-## Database Screenshot
-### Screenshot 1
-![SQLite Database Screenshot 1](images/database-screenshot1.png)
+## Error Handling
 
-### Screenshot 2
-![SQLite Database Screenshot 2](images/database-screenshot2.png)
-The database was opened and inspected using DB Browser for SQLite. The screenshot below shows the tasks table and its stored data.
+- `400 Bad Request` — returned when a required title is missing.
+  ```json
+  { "error": "Title is required" }
+  ```
+- `404 Not Found` — returned when a requested task id doesn't exist, or the id isn't a valid integer.
+  ```json
+  { "error": "Task not found" }
+  ```
 
-## Data Persistence
-One of the main goals of this assignment was to demonstrate persistence.
-In the previous version of the Todo API, tasks were stored in an array:
+**Testing:** the API was tested using HTTP requests against both `docker compose up` (containerized) and a locally run server, covering:
+- GET all tasks / GET a single task / GET an unknown task / GET a non-numeric id
+- POST a new task / POST without a title
+- PUT an existing task (with and without `done`) / PUT an unknown task
+- DELETE an existing task / DELETE an unknown task
+- Restarting the containers (`docker compose down` / `up`) and confirming data persistence via the `postgres_data` volume
 
-Client
-   ↓
-API
-   ↓
-In-memory array
-
-When the server stopped, the tasks disappeared.
-
-In this version:
-Client
-   ↓
-API
-   ↓
-SQLite
-   ↓
-tasks.db
-Tasks are stored in the SQLite database.
-Therefore, when the server is restarted, previously created tasks remain available.
-
-## Automatic Database Creation
-The application automatically:
-1. Creates tasks.db if it does not exist.
-2. Creates the tasks table if it does not exist.
-3. Inserts three example tasks when the table is empty.
-This means a new developer does not need to manually create the database before running the application.
-
-Simply run:
-npm install
-npm run dev
-and the application will create the required database automatically.
-
-# Error Handling
-The API handles invalid requests and unknown task IDs.
-400 Bad Request: Returned when a required title is missing.
-{
-  "error": "Title is required"
-}
-404 Not Found: Returned when a requested task does not exist.
-{
-  "error": "Task not found"
-}
-Testing: The API was tested using HTTP requests against the local server.
-The following operations were tested:
-- GET all tasks
-- GET a single task
-- GET an unknown task
-- POST a new task
-- POST without a title
-- PUT an existing task
-- PUT an unknown task
-- DELETE an existing task
-- DELETE an unknown task
-- Restarting the server and confirming data persistence
-The SQLite database was also tested directly using DB Browser for SQLite.
+---
 
 ## Learning Outcomes
+
 Through this project, I learned how to:
-- Connect a Node.js application to SQLite.
-- Use better-sqlite3 to interact with a database.
-- Create database tables automatically.
-- Insert records using SQL.
-- Retrieve records using SQL.
-- Update records using SQL.
-- Delete records using SQL.
-- Handle database errors and missing records.
-- Implement persistent data storage.
-- Understand the separation between an API layer and a database layer.
-- Use DB Browser for SQLite to inspect a database.
-- Test SQL queries manually.
-- Use Git for version control.
-- Publish a backend project to GitHub.
+- Containerize a Node.js/Express API with Docker.
+- Run PostgreSQL as a Docker service with a persistent named volume.
+- Use `docker-compose.yml` to orchestrate multiple services and wire them together over a shared network.
+- Use a Postgres healthcheck (`pg_isready`) with `depends_on: condition: service_healthy` so the app doesn't start before the database is ready.
+- Connect a Node.js application to PostgreSQL using `pg` and connection pooling.
+- Structure the app into a repository layer (SQL) separate from the route/HTTP layer.
+- Manage environment-specific configuration with `.env` / `.env.example`.
+- Keep secrets and build artifacts out of Docker images with `.dockerignore`.
+- Prove and reason about data persistence across container restarts and rebuilds.
 
 ## API and Database Relationship
-The API does not need to know how the client stores or displays data. The client communicates with the API using HTTP requests:
-* GET
-* POST
-* PUT
-* DELETE
-The API then communicates with SQLite using SQL queries:
-- SELECT
-- INSERT
-- UPDATE
-- DELETE
-This creates a separation between: API Layer and Data Layer
-This separation makes it possible to replace SQLite with another database such as MySQL or PostgreSQL in the future without changing the basic API contract.
+
+The API doesn't need to know how the client stores or displays data — the client talks HTTP (`GET`/`POST`/`PUT`/`DELETE`), and the API talks SQL to PostgreSQL (`SELECT`/`INSERT`/`UPDATE`/`DELETE`) through the `pg` pool defined in `config/database.js`. This separation is what made it possible to swap SQLite for PostgreSQL — and to move both the app and the database into containers — without changing a single route's request or response shape.
 
 ## Future Improvements
-Possible future improvements include:
-* Add Swagger API documentation.
-* Add search functionality.
-* Add filtering by completion status.
-* Add task sorting.
-* Add timestamps such as created_at and updated_at.
-* Add automated tests.
-* Add authentication.
-* Deploy the API to a cloud platform.
-* Move from SQLite to PostgreSQL for a production environment.
+
+- Add Swagger/OpenAPI documentation.
+- Add search and filtering by completion status.
+- Add task sorting and timestamps (`created_at`, `updated_at`).
+- Add automated tests (e.g. against a disposable Postgres test container).
+- Add authentication.
+- Add a CI pipeline that builds the Docker image and runs tests.
+- Deploy the containerized stack to a cloud platform.
+
+---
 
 Author: Chidinma Florence Amaobi
 Backend Developer
 
-GitHub:https://github.com/Chidinma-Git
+GitHub: https://github.com/Chidinma-Git
 
 ## Assignment Status
-W3 · A1 — Connecting your CRUD to the Database
+
+**W4 · A1 — Dockerizing a Database-Backed API (PostgreSQL + Docker)**
+
 Assignment Checklist
-- [x] SQLite database created
-- [x] `tasks` table created automatically
-- [x] Three example tasks added
-- [x] GET all tasks
-- [x] GET one task
-- [x] POST/create task
-- [x] PUT/update task
-- [x] DELETE task
-- [x] 400 validation
-- [x] 404 error handling
-- [x] Data survives server restarts
-- [x] CRUD operations use SQL
-- [x] SQL queries practiced manually
-- [x] Database inspected with DB Browser for SQLite
-- [x] README documentation
-- [x] Database screenshot
-- [x] Project published to GitHub
+- [x] PostgreSQL running in Docker
+- [x] Persistent Docker volume (`postgres_data`)
+- [x] `.env` for local configuration
+- [x] `.env.example` committed as a template
+- [x] `database/init.sql` creates schema and seeds example data
+- [x] PostgreSQL repository layer (`repositories/taskRepository.js`)
+- [x] Routes use the repository instead of raw SQL
+- [x] Persistence proof (data survives `docker compose down` / `up`)
+- [x] Dockerfile for the Node app
+- [x] Node app added to `docker-compose.yml`
+- [x] `docker compose up` starts both app + database
+- [x] README updated
+- [ ] Commit and push `postgres-docker` branch
 
 ## Conclusion
-This project demonstrates how a CRUD REST API can move from temporary in-memory storage to persistent database storage without changing the API's basic behavior.
-The client continues to use the same endpoints, while SQLite provides permanent storage behind the API.
 
-This demonstrates an important backend development principle:
-The API describes what the application does, while the database describes where the application's data is stored.
+This project demonstrates how a CRUD REST API and its database can move from local, single-process storage to fully containerized services — PostgreSQL and Express each running in their own Docker container, connected over a shared network, with data persisted in a named volume independent of either container's lifecycle.
+
+The client continues to use the same endpoints throughout; only the storage layer and its deployment model have changed.

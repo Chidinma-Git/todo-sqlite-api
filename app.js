@@ -4,9 +4,6 @@ const app = express();
 
 app.use(express.json());
 
-// Connect to the SQLite database
-require("./db");
-
 // Task routes
 const taskRoutes = require("./routes/tasks");
 app.use("/", taskRoutes);
